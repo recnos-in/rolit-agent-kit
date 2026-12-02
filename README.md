@@ -10,11 +10,14 @@ Build, test and run domain agents on the Rolit APIs with one key: chat, decision
 | Python | 3.11+ |
 | License | [Apache-2.0](LICENSE) |
 
-Status: pre-release. Nothing here is published. The contract and release gate are in [`openspec/changes/agent-kit-1-0`](openspec/changes/agent-kit-1-0).
+Status: pre-release. Nothing here is published.
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'
-pytest
-rolit-kit --version
+uv sync --dev --all-extras
+uv run pytest
+uv run rolit-kit --version
 ```
+
+CI (`.github/workflows/ci.yml`) runs `pytest` on Python 3.11, 3.12, 3.13 and 3.14, plus `ruff check`, `ruff format --check`, `mypy` and a CLI smoke test.
+
+![CI](https://github.com/recnos-in/rolit-agent-kit/actions/workflows/ci.yml/badge.svg)

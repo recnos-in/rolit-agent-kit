@@ -1,1 +1,1 @@
-"""rolit.agents. See openspec/changes/agent-kit-1-0 for the contract."""
+"""rolit.agents: public API surface for the Rolit Agent Kit."""

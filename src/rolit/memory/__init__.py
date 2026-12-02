@@ -1,1 +1,1 @@
-"""rolit.memory. See openspec/changes/agent-kit-1-0 for the contract."""
+"""rolit.memory: public API surface for the Rolit Agent Kit."""

@@ -1,4 +1,4 @@
-"""The `rolit-kit` command line. Commands are specified in openspec/changes/agent-kit-1-0/specs/sdk-cli."""
+"""The `rolit-kit` command line. Command specs are kept privately."""
 
 import sys
 
@@ -10,5 +10,7 @@ def main(argv: list[str] | None = None) -> int:
     if args in (["--version"], ["-V"]):
         print(f"rolit-kit {__version__}")
         return 0
-    print("rolit-kit: commands are not implemented yet. Run `rolit-kit --version`.", file=sys.stderr)
+    print(
+        "rolit-kit: commands are not implemented yet. Run `rolit-kit --version`.", file=sys.stderr
+    )
     return 2
