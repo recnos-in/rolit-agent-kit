@@ -16,3 +16,4 @@ web/**/dist/
 .uv-cache/
 .rolit/
 openspec/
+.private-backups/
