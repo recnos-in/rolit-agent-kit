@@ -1778,6 +1778,9 @@ dev = [
 langgraph = [
     { name = "langgraph" },
 ]
+mcp = [
+    { name = "mcp" },
+]
 openai-agents = [
     { name = "openai-agents" },
 ]
@@ -1796,6 +1799,7 @@ postgres = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "langgraph", marker = "extra == 'langgraph'", specifier = ">=0.2" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.12" },
     { name = "openai-agents", marker = "extra == 'openai-agents'", specifier = ">=0.1" },
     { name = "opentelemetry-api", marker = "extra == 'otel'", specifier = ">=1.27" },
@@ -1808,7 +1812,7 @@ requires-dist = [
     { name = "respx", marker = "extra == 'dev'", specifier = ">=0.21" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.7" },
 ]
-provides-extras = ["dev", "langgraph", "openai-agents", "otel", "pdf", "postgres"]
+provides-extras = ["dev", "langgraph", "mcp", "openai-agents", "otel", "pdf", "postgres"]
 
 [[package]]
 name = "rpds-py"
