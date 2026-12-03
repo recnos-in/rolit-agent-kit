@@ -1,0 +1,6 @@
+Lead ID: L-201
+Company: Northwind Test Co
+Budget USD: 40000
+Timeline days: 45
+Consent to contact: yes
+Callback time: 10:30

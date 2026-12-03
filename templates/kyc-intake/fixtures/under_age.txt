@@ -1,0 +1,6 @@
+Applicant ID: A-904
+Full name: Young Test
+Name on document: Young Test
+Date of birth: 2012-08-15
+Document type: national_id
+Document expiry: 2031-08-14

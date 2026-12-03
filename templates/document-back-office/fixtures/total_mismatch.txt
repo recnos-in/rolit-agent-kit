@@ -1,0 +1,7 @@
+Doc ID: D-3
+Vendor: Test Supplies Ltd
+Invoice number: INV-4403
+Invoice date: 2026-05-10
+Total: 1300.00
+PO number: PO-88
+PO total: 1250.00

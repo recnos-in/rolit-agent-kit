@@ -1,0 +1,4 @@
+.env
+.rolit/
+deploy/
+__pycache__/

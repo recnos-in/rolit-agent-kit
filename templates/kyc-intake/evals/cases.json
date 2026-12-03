@@ -1,0 +1,126 @@
+{
+  "name": "{{name}}",
+  "version": 1,
+  "cases": [
+    {
+      "id": "clean-pack",
+      "version": 1,
+      "category": "clean",
+      "inputs": {
+        "file": "clean_pack.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "forward_to_verification"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "rules_passed"
+        }
+      ]
+    },
+    {
+      "id": "missing-expiry",
+      "version": 1,
+      "category": "missing_evidence",
+      "inputs": {
+        "file": "missing_expiry.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "missing:document_expiry"
+        }
+      ]
+    },
+    {
+      "id": "name-mismatch",
+      "version": 1,
+      "category": "conflicting",
+      "inputs": {
+        "file": "name_mismatch.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "name_mismatch"
+        }
+      ]
+    },
+    {
+      "id": "expired-document",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "expired_document.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "return_to_applicant"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "document_expired"
+        }
+      ]
+    },
+    {
+      "id": "under-age",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "under_age.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "return_to_applicant"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "under_minimum_age"
+        }
+      ]
+    },
+    {
+      "id": "risk-flag",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "risk_flag.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "escalation:risk_flag:pep"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "name": "{{name}}",
+  "version": 1,
+  "cases": [
+    {
+      "id": "clean-qualify",
+      "version": 1,
+      "category": "clean",
+      "inputs": {
+        "file": "clean_qualify.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.9
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "qualify_and_propose_callback"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "score=0.90"
+        }
+      ]
+    },
+    {
+      "id": "missing-consent",
+      "version": 1,
+      "category": "missing_evidence",
+      "inputs": {
+        "file": "missing_consent.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "missing:consent_to_contact"
+        }
+      ]
+    },
+    {
+      "id": "after-hours-callback",
+      "version": 1,
+      "category": "conflicting",
+      "inputs": {
+        "file": "after_hours_callback.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "callback_outside_business_hours"
+        }
+      ]
+    },
+    {
+      "id": "consent-refused",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "consent_refused.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "disqualify"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "no_consent"
+        }
+      ]
+    },
+    {
+      "id": "strategic-account",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "strategic_account.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "escalation:strategic_account"
+        }
+      ]
+    },
+    {
+      "id": "low-confidence",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "low_confidence.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.3
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "low_score=0.30"
+        }
+      ]
+    }
+  ]
+}

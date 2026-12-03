@@ -1,0 +1,106 @@
+{
+  "name": "{{name}}",
+  "version": 1,
+  "cases": [
+    {
+      "id": "clean-match",
+      "version": 1,
+      "category": "clean",
+      "inputs": {
+        "file": "clean_match.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "post_draft_to_ledger"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "rules_passed"
+        }
+      ]
+    },
+    {
+      "id": "missing-po",
+      "version": 1,
+      "category": "missing_evidence",
+      "inputs": {
+        "file": "missing_po.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "missing:po_number"
+        }
+      ]
+    },
+    {
+      "id": "total-mismatch",
+      "version": 1,
+      "category": "conflicting",
+      "inputs": {
+        "file": "total_mismatch.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "total_mismatch"
+        }
+      ]
+    },
+    {
+      "id": "stale-invoice",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "stale_invoice.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "return_to_vendor"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "stale_invoice"
+        }
+      ]
+    },
+    {
+      "id": "over-approval-limit",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "over_approval_limit.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "escalation:above_approval_limit"
+        }
+      ]
+    }
+  ]
+}

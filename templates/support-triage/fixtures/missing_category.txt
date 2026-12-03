@@ -1,0 +1,4 @@
+Ticket ID: T-1002
+Customer tier: standard
+Severity: sev3
+Subject: Something is wrong

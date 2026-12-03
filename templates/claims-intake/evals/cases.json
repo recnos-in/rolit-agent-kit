@@ -1,0 +1,141 @@
+{
+  "name": "{{name}}",
+  "version": 1,
+  "cases": [
+    {
+      "id": "clean-fast-track",
+      "version": 1,
+      "category": "clean",
+      "inputs": {
+        "file": "clean_fast_track.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.95
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "fast_track_draft"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "score=0.95"
+        }
+      ]
+    },
+    {
+      "id": "missing-loss-date",
+      "version": 1,
+      "category": "missing_evidence",
+      "inputs": {
+        "file": "missing_loss_date.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "missing:loss_date"
+        }
+      ]
+    },
+    {
+      "id": "future-loss-date",
+      "version": 1,
+      "category": "conflicting",
+      "inputs": {
+        "file": "future_loss_date.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "loss_date_in_future"
+        }
+      ]
+    },
+    {
+      "id": "loss-before-policy",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "loss_before_policy.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "decline_draft"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "loss_before_policy_start"
+        }
+      ]
+    },
+    {
+      "id": "above-auto-limit",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "above_auto_limit.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "escalation:above_auto_limit"
+        }
+      ]
+    },
+    {
+      "id": "low-confidence",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "low_confidence.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.4
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "low_score=0.40"
+        }
+      ]
+    }
+  ]
+}

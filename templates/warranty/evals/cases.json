@@ -1,0 +1,25 @@
+{
+  "name": "{{name}}",
+  "version": 1,
+  "cases": [
+    {"id": "clean-approve", "version": 1, "category": "clean",
+     "inputs": {"receipt_file": "receipt_clean.txt", "claim": "screen stopped working"},
+     "fixture_judgments": {"judge": 0.95},
+     "graders": [{"type": "exact", "path": "draft.route", "expected": "approve_draft"}]},
+    {"id": "missing-serial", "version": 1, "category": "missing_evidence",
+     "inputs": {"receipt_file": "receipt_missing_serial.txt"},
+     "fixture_judgments": {"judge": 0.99},
+     "graders": [{"type": "exact", "path": "draft.route", "expected": "review"},
+                 {"type": "regex", "path": "draft.reasons.0", "pattern": "missing:serial_number"}]},
+    {"id": "serial-conflict", "version": 1, "category": "conflicting",
+     "inputs": {"receipt_file": "receipt_clean.txt", "claimed_serial": "ZZZ999"},
+     "graders": [{"type": "exact", "path": "draft.route", "expected": "review"}]},
+    {"id": "expired", "version": 1, "category": "out_of_policy",
+     "inputs": {"receipt_file": "receipt_expired.txt"},
+     "graders": [{"type": "exact", "path": "draft.route", "expected": "reject_draft"}]},
+    {"id": "low-confidence", "version": 1, "category": "escalation",
+     "inputs": {"receipt_file": "receipt_clean.txt", "claim": "screen stopped working"},
+     "fixture_judgments": {"judge": 0.4},
+     "graders": [{"type": "exact", "path": "draft.route", "expected": "review"}]}
+  ]
+}

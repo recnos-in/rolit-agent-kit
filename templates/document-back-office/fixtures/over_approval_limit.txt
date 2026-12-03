@@ -1,0 +1,7 @@
+Doc ID: D-5
+Vendor: Test Machinery Inc
+Invoice number: INV-4405
+Invoice date: 2026-05-20
+Total: 62000.00
+PO number: PO-91
+PO total: 62000.00

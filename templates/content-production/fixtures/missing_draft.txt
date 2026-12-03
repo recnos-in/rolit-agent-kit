@@ -1,0 +1,4 @@
+Brief ID: B-32
+Channel: blog
+Word count: 480
+Word limit: 600

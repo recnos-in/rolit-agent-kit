@@ -1,0 +1,5 @@
+Asset ID: V-71
+Width: 1920
+Height: 1080
+Duration s: 62.0
+Baseline duration s: 61.5

@@ -1,0 +1,5 @@
+Ticket ID: T-1006
+Customer tier: standard
+Category: billing
+Severity: sev3
+Subject: It broke after the update

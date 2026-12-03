@@ -1,0 +1,6 @@
+Claim ID: C-506
+Policy number: POL-TEST-80
+Policy start: 2025-01-01
+Loss date: 2026-05-02
+Claim amount: 1200.00
+Description: Things stopped working at some point.

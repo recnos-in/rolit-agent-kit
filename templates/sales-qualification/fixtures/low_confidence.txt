@@ -1,0 +1,6 @@
+Lead ID: L-206
+Company: Vague Test
+Budget USD: 20000
+Timeline days: 90
+Consent to contact: yes
+Callback time: 14:00

@@ -1,0 +1,6 @@
+Ticket ID: T-1004
+Customer tier: standard
+Category: bug
+Severity: sev3
+Subject: Export button does nothing
+Duplicate of: T-1001

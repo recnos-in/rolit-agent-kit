@@ -1,0 +1,5 @@
+Claim ID: C-502
+Policy number: POL-TEST-77
+Policy start: 2025-09-01
+Claim amount: 1850.00
+Description: Burst pipe damaged the kitchen floor.

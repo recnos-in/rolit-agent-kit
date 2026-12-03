@@ -1,0 +1,6 @@
+Claim ID: C-505
+Policy number: POL-TEST-79
+Policy start: 2025-01-01
+Loss date: 2026-05-02
+Claim amount: 48000.00
+Description: Fire in the garage.

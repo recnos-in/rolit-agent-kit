@@ -1,0 +1,5 @@
+Brief ID: B-33
+Channel: blog
+Word count: 900
+Word limit: 600
+Draft: A long post about backups.

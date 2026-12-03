@@ -1,0 +1,6 @@
+Applicant ID: A-900
+Full name: Test Person
+Name on document: Test Person
+Date of birth: 1990-04-02
+Document type: passport
+Document expiry: 2031-04-01

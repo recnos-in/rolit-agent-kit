@@ -1,0 +1,6 @@
+Claim ID: C-503
+Policy number: POL-TEST-77
+Policy start: 2025-09-01
+Loss date: 2026-09-30
+Claim amount: 900.00
+Description: Storm damage to the fence.

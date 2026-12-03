@@ -1,0 +1,6 @@
+Claim ID: C-504
+Policy number: POL-TEST-78
+Policy start: 2026-03-01
+Loss date: 2026-01-10
+Claim amount: 700.00
+Description: Water stain on the ceiling.

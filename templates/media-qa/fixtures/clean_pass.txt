@@ -1,0 +1,6 @@
+Asset ID: V-70
+Width: 1920
+Height: 1080
+Duration s: 62.0
+Baseline duration s: 61.5
+Loudness LUFS: -14.0

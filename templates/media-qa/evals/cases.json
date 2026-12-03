@@ -1,0 +1,138 @@
+{
+  "name": "{{name}}",
+  "version": 1,
+  "cases": [
+    {
+      "id": "clean-pass",
+      "version": 1,
+      "category": "clean",
+      "inputs": {
+        "file": "clean_pass.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.92
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "pass_qa"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "score=0.92"
+        }
+      ]
+    },
+    {
+      "id": "missing-loudness",
+      "version": 1,
+      "category": "missing_evidence",
+      "inputs": {
+        "file": "missing_loudness.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "missing:loudness_lufs"
+        }
+      ]
+    },
+    {
+      "id": "duration-regression",
+      "version": 1,
+      "category": "conflicting",
+      "inputs": {
+        "file": "duration_regression.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "duration_regression"
+        }
+      ]
+    },
+    {
+      "id": "low-resolution",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "low_resolution.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "fail_qa"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "below_min_resolution"
+        }
+      ]
+    },
+    {
+      "id": "too-loud",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "too_loud.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "fail_qa"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "loudness_out_of_range"
+        }
+      ]
+    },
+    {
+      "id": "artifact-suspected",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "artifact_suspected.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.3
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "low_score=0.30"
+        }
+      ]
+    }
+  ]
+}

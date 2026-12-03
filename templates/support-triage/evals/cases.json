@@ -1,0 +1,141 @@
+{
+  "name": "{{name}}",
+  "version": 1,
+  "cases": [
+    {
+      "id": "clean-route",
+      "version": 1,
+      "category": "clean",
+      "inputs": {
+        "file": "clean_route.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.93
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "route_to_queue"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "score=0.93"
+        }
+      ]
+    },
+    {
+      "id": "missing-category",
+      "version": 1,
+      "category": "missing_evidence",
+      "inputs": {
+        "file": "missing_category.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "missing:category"
+        }
+      ]
+    },
+    {
+      "id": "unknown-category",
+      "version": 1,
+      "category": "conflicting",
+      "inputs": {
+        "file": "unknown_category.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "unknown_category:weather"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-closed",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "duplicate_closed.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "close_as_duplicate"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "duplicate_of:T-1001"
+        }
+      ]
+    },
+    {
+      "id": "enterprise-sev1",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "enterprise_sev1.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "escalation:enterprise_sev1"
+        }
+      ]
+    },
+    {
+      "id": "low-confidence",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "low_confidence.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.4
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "low_score=0.40"
+        }
+      ]
+    }
+  ]
+}

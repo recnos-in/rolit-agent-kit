@@ -1,0 +1,4 @@
+Merchant: Acme Store
+Date: 2024-01-15
+Serial: ABC123
+Total: 129.99

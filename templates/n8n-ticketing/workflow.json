@@ -1,0 +1,52 @@
+{
+  "name": "Rolit ticket intake (idempotent)",
+  "nodes": [
+    {
+      "id": "create-hook", "name": "Create ticket webhook", "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2, "position": [0, 0],
+      "parameters": {"httpMethod": "POST", "path": "rolit-ticket", "responseMode": "responseNode"}
+    },
+    {
+      "id": "create-code", "name": "Create once per key", "type": "n8n-nodes-base.code",
+      "typeVersion": 2, "position": [240, 0],
+      "parameters": {
+        "jsCode": "// Replace the sample id with a call to your ticketing system (HTTP Request node),\n// but keep the lookup-by-key first: that is what makes a retry safe.\nconst store = $getWorkflowStaticData('global');\nstore.tickets = store.tickets || {};\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst body = req.body || {};\nconst key = headers['idempotency-key'] || body.external_key;\nif (!key) return [{ json: { status: 400, body: { error: 'missing idempotency key' } } }];\nif (store.tickets[key]) return [{ json: { status: 200, body: store.tickets[key] } }];\nconst id = 'T-' + (Object.keys(store.tickets).length + 1);\nstore.tickets[key] = { id, external_key: key, subject: body.subject || null };\nreturn [{ json: { status: 201, body: store.tickets[key] } }];"
+      }
+    },
+    {
+      "id": "create-respond", "name": "Respond (create)", "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1, "position": [480, 0],
+      "parameters": {
+        "respondWith": "json", "responseBody": "={{ $json.body }}",
+        "options": {"responseCode": "={{ $json.status }}"}
+      }
+    },
+    {
+      "id": "lookup-hook", "name": "Lookup webhook", "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2, "position": [0, 240],
+      "parameters": {"httpMethod": "GET", "path": "rolit-ticket-lookup", "responseMode": "responseNode"}
+    },
+    {
+      "id": "lookup-code", "name": "Find by key", "type": "n8n-nodes-base.code",
+      "typeVersion": 2, "position": [240, 240],
+      "parameters": {
+        "jsCode": "const store = $getWorkflowStaticData('global');\nconst tickets = store.tickets || {};\nconst key = (($input.first().json.query) || {}).external_key;\nconst found = key ? tickets[key] : undefined;\nreturn [{ json: found ? { status: 200, body: found } : { status: 404, body: { error: 'not found' } } }];"
+      }
+    },
+    {
+      "id": "lookup-respond", "name": "Respond (lookup)", "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1, "position": [480, 240],
+      "parameters": {
+        "respondWith": "json", "responseBody": "={{ $json.body }}",
+        "options": {"responseCode": "={{ $json.status }}"}
+      }
+    }
+  ],
+  "connections": {
+    "Create ticket webhook": {"main": [[{"node": "Create once per key", "type": "main", "index": 0}]]},
+    "Create once per key": {"main": [[{"node": "Respond (create)", "type": "main", "index": 0}]]},
+    "Lookup webhook": {"main": [[{"node": "Find by key", "type": "main", "index": 0}]]},
+    "Find by key": {"main": [[{"node": "Respond (lookup)", "type": "main", "index": 0}]]}
+  },
+  "settings": {"executionOrder": "v1"}
+}

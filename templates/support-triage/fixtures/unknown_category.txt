@@ -1,0 +1,5 @@
+Ticket ID: T-1003
+Customer tier: standard
+Category: weather
+Severity: sev3
+Subject: Can you check the forecast

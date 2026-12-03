@@ -1,0 +1,10 @@
+[project]
+name = "{{name}}"
+version = "0.1.0"
+template = "kyc-intake"
+
+[store]
+kind = "sqlite"            # or "postgres" (set dsn_env)
+path = ".rolit/runs.db"
+dsn_env = "ROLIT_POSTGRES_DSN"
+tenant = "local"

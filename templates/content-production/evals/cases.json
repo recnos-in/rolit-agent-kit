@@ -1,0 +1,141 @@
+{
+  "name": "{{name}}",
+  "version": 1,
+  "cases": [
+    {
+      "id": "clean-draft",
+      "version": 1,
+      "category": "clean",
+      "inputs": {
+        "file": "clean_draft.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.9
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "ready_for_editor"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "score=0.90"
+        }
+      ]
+    },
+    {
+      "id": "missing-draft",
+      "version": 1,
+      "category": "missing_evidence",
+      "inputs": {
+        "file": "missing_draft.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "missing:draft"
+        }
+      ]
+    },
+    {
+      "id": "over-length",
+      "version": 1,
+      "category": "conflicting",
+      "inputs": {
+        "file": "over_length.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "over_length:900>600"
+        }
+      ]
+    },
+    {
+      "id": "banned-claim",
+      "version": 1,
+      "category": "out_of_policy",
+      "inputs": {
+        "file": "banned_claim.txt"
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "block_draft"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "banned_term:guaranteed"
+        }
+      ]
+    },
+    {
+      "id": "press-channel",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "press_channel.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.99
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "escalation:regulated_channel:press"
+        }
+      ]
+    },
+    {
+      "id": "off-brief",
+      "version": 1,
+      "category": "escalation",
+      "inputs": {
+        "file": "off_brief.txt"
+      },
+      "fixture_judgments": {
+        "judge": 0.35
+      },
+      "graders": [
+        {
+          "type": "exact",
+          "path": "draft.route",
+          "expected": "review"
+        },
+        {
+          "type": "regex",
+          "path": "draft.reasons",
+          "pattern": "low_score=0.35"
+        }
+      ]
+    }
+  ]
+}

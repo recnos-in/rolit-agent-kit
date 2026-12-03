@@ -1,0 +1,5 @@
+Brief ID: B-35
+Channel: press
+Word count: 300
+Word limit: 400
+Draft: Announcing our new release.
