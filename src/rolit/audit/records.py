@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -11,6 +12,22 @@ from typing import Any, Protocol
 from rolit.client.redaction import redact_text
 
 KINDS = ("tool_call", "approval", "external_effect", "policy", "run", "deletion")
+
+
+@dataclass(frozen=True, slots=True)
+class KeyIdentity:
+    """Who the key acts for. A workspace key bills the workspace and may belong to a service
+    identity; both IDs come from key management, never from the key string itself."""
+
+    organization_id: str | None = None
+    service_identity_id: str | None = None
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> KeyIdentity | None:
+        env = os.environ if env is None else env
+        org = env.get("ROLIT_ORGANIZATION_ID") or None
+        sid = env.get("ROLIT_SERVICE_IDENTITY_ID") or None
+        return cls(org, sid) if org or sid else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +42,8 @@ class AuditRecord:
     reviewer: str | None = None
     detail: dict[str, str] = field(default_factory=dict)  # short labels only, never content
     at: float = field(default_factory=time.time)
+    organization_id: str | None = None
+    service_identity_id: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -69,7 +88,8 @@ class JsonlAuditSink:
         out = []
         for line in self.path.read_text(encoding="utf-8").splitlines():
             d = json.loads(line)
-            out.append(AuditRecord(**d))
+            known = {k: v for k, v in d.items() if k in AuditRecord.__dataclass_fields__}
+            out.append(AuditRecord(**known))  # tolerate fields from a newer version
         return out
 
 

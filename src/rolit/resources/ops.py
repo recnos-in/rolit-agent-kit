@@ -22,6 +22,7 @@ from rolit.resources.models import (
     Extraction,
     Generation,
     JudgeResponse,
+    Limits,
     ModelList,
 )
 
@@ -40,6 +41,11 @@ def _dl(seconds: float | None) -> Deadline:
 
 def list_models(deadline: float | None = None) -> Op[ModelList]:
     return Op(Request("GET", "/llm/models", deadline=_dl(deadline)), ModelList.model_validate)
+
+
+def limits(deadline: float | None = None) -> Op[Limits]:
+    """Free, and callable by any valid key whatever its capabilities."""
+    return Op(Request("GET", "/llm/limits", deadline=_dl(deadline)), Limits.model_validate)
 
 
 def _content(parts: Sequence[Part | str], caps: Capabilities | None) -> list[dict[str, object]]:

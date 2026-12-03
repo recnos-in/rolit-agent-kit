@@ -8,8 +8,16 @@ from rolit.audit.records import (
     AuditRecord,
     AuditSink,
     JsonlAuditSink,
+    KeyIdentity,
     MemoryAuditSink,
     export_run,
 )
 
-__all__ = ["AuditRecord", "AuditSink", "JsonlAuditSink", "MemoryAuditSink", "export_run"]
+__all__ = [
+    "AuditRecord",
+    "AuditSink",
+    "JsonlAuditSink",
+    "KeyIdentity",
+    "MemoryAuditSink",
+    "export_run",
+]

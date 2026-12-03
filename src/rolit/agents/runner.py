@@ -24,7 +24,8 @@ from rolit.agents.effects import EffectAmbiguous, EffectGateway, EffectNeedsReco
 from rolit.agents.ports import ClientModelPort, ModelPort, ModelToolCall, resolve_model
 from rolit.agents.result import ProposedAction, RunResult, RunState, RunStatus
 from rolit.agents.tools import SideEffect, Tool
-from rolit.audit import AuditRecord, AuditSink
+from rolit.audit import AuditRecord, AuditSink, KeyIdentity
+from rolit.client.errors import BudgetExhaustedError
 from rolit.modal.evidence import Evidence, Locator
 from rolit.modal.media import Part, Text
 
@@ -65,8 +66,11 @@ class Runner:
         effects: EffectGateway | None = None,
         tenant_id: str | None = None,
         audit: AuditSink | None = None,
+        identity: KeyIdentity | None = None,
     ) -> None:
         self._tenant_id = tenant_id
+        # Organization and service identity the key acts for; stamped on audit and results.
+        self._identity = identity
         self._audit = audit
         self._port: ModelPort = _as_port(client_or_port)
         self._checkpoint = checkpointer or (lambda _s: None)
@@ -143,7 +147,18 @@ class Runner:
 
     def _emit(self, state: RunState, kind: str, outcome: str, **fields: Any) -> None:
         if self._audit is not None:
-            self._audit.write(AuditRecord(kind, outcome, state.run_id, state.tenant_id, **fields))
+            ident = self._identity or KeyIdentity()
+            self._audit.write(
+                AuditRecord(
+                    kind,
+                    outcome,
+                    state.run_id,
+                    state.tenant_id,
+                    organization_id=ident.organization_id,
+                    service_identity_id=ident.service_identity_id,
+                    **fields,
+                )
+            )
 
     # ---- loop
     def _drive(self, agent: Agent, state: RunState) -> RunResult:
@@ -157,7 +172,13 @@ class Runner:
             if state.usage.steps >= limits.max_steps:
                 state.fail("limit_exceeded:max_steps")
                 break
-            turn = self._port.complete(agent.model, state.messages, schemas, rem)
+            try:
+                turn = self._port.complete(agent.model, state.messages, schemas, rem)
+            except BudgetExhaustedError:
+                # Refused before any provider call: nothing ran, nothing to reconcile.
+                self._emit(state, "policy", "key_budget_exhausted")
+                state.fail("key_budget_exhausted")
+                break
             state.usage.steps += 1
             state.usage.add_turn(turn.usage)
             if (
@@ -554,8 +575,7 @@ class Runner:
         msgs.append({"role": "user", "content": parts or [{"type": "text", "text": ""}]})
         return msgs
 
-    @staticmethod
-    def _result(state: RunState) -> RunResult:
+    def _result(self, state: RunState) -> RunResult:
         return RunResult(
             run_id=state.run_id,
             status=state.status,
@@ -566,4 +586,5 @@ class Runner:
             usage=state.usage,
             reason=state.reason,
             state=state,
+            identity=self._identity,
         )

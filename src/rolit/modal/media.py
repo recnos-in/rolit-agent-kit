@@ -22,6 +22,15 @@ class Capabilities:
     media_allowed: bool = True
     max_bytes: int | None = None
     restriction: str = "model-restricted keys cannot send media"
+    # Key capabilities from `GET /llm/limits`. `None` means unknown: the server decides.
+    held: frozenset[str] | None = None
+
+    def require(self, capability: str) -> None:
+        """Fail at the call site, before any request, when the key provably lacks it."""
+        if self.held is not None and capability not in self.held:
+            raise CapabilityNotEnabledError(
+                f"the key lacks the {capability!r} capability; create a key that lists it"
+            )
 
 
 class Part:

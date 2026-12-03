@@ -161,7 +161,7 @@ class DurableRunner:
                 result = runner.resume(agent, state, list(responses))
             elif state.status is RunStatus.RUNNING:
                 result = runner.continue_run(agent, state)
-            return result or Runner._result(state)
+            return result or runner._result(state)
         finally:
             self._store.release_lease(self._scope, sess.lease)
 

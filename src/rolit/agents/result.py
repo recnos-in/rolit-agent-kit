@@ -10,6 +10,7 @@ from typing import Any
 
 from rolit.agents.approvals import ApprovalRequest
 from rolit.agents.ports import ModelToolCall
+from rolit.audit.records import KeyIdentity
 from rolit.modal.evidence import Evidence
 
 
@@ -114,3 +115,4 @@ class RunResult:
     usage: Usage
     reason: str | None = None
     state: RunState | None = field(default=None, repr=False)
+    identity: KeyIdentity | None = None  # organization and service identity, when configured

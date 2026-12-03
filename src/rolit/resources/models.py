@@ -19,6 +19,36 @@ class ModelList(_Wire):
     data: list[ModelInfo] = []
 
 
+class CapabilityLimits(_Wire):
+    """Published bounds for one capability. `None` means not published, never unlimited."""
+
+    eligible: bool = False
+    requests_per_minute: int | None = None
+    max_input_bytes: int | None = None
+    max_media_bytes: int | None = None
+    accepted_mime_types: list[str] | None = None
+    max_concurrent_requests: int | None = None
+    concurrency_scope: str | None = None
+    bounds: dict[str, Any] = {}
+    models: list[str] | None = None
+
+
+class Limits(_Wire):
+    """`GET /llm/limits`: only capabilities the key holds are present."""
+
+    plan: str | None = None
+    requests_per_minute: int | None = None
+    capabilities: dict[str, CapabilityLimits] = {}
+
+    @property
+    def held(self) -> frozenset[str]:
+        return frozenset(self.capabilities)
+
+    @property
+    def eligible(self) -> frozenset[str]:
+        return frozenset(k for k, v in self.capabilities.items() if v.eligible)
+
+
 class Message(_Wire):
     role: str | None = None
     content: str | None = None
@@ -36,6 +66,7 @@ class ChatCompletion(_Wire):
     model: str | None = None
     choices: list[Choice] = []
     usage: dict[str, Any] | None = None
+    replayed: bool = False  # the stored response for a repeated Idempotency-Key
 
     @property
     def text(self) -> str:
@@ -85,6 +116,7 @@ class Extraction(_Wire):
     text: str = ""
     model: str | None = None
     usage: dict[str, Any] | None = None
+    replayed: bool = False
 
 
 class GenerationOutput(_Wire):
@@ -100,6 +132,7 @@ class Generation(_Wire):
     provider: str | None = None
     output: GenerationOutput | None = None
     error: dict[str, Any] | None = None
+    replayed: bool = False
 
     @property
     def done(self) -> bool:

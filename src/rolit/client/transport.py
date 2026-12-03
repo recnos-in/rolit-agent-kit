@@ -56,6 +56,18 @@ def _retry_after(headers: Mapping[str, str]) -> float | None:
         return None
 
 
+REPLAY_HEADER = "idempotent-replayed"
+
+
+def _body(resp: httpx.Response) -> Any:
+    """Success body. A stored response replayed for a repeated Idempotency-Key is marked
+    `replayed: true` so callers can tell no new work ran and nothing was charged again."""
+    body = resp.json() if resp.content else None
+    if isinstance(body, dict) and resp.headers.get(REPLAY_HEADER, "").lower() == "true":
+        body = {**body, "replayed": True}
+    return body
+
+
 class _Exchange:
     """Pure decisions: build error from a response, decide retry, shape ambiguity."""
 
@@ -143,13 +155,32 @@ class SyncTransport:
                     raise self._x.ambiguous(req, exc) from exc
                 raise
             if resp.is_success:
-                return resp.json() if resp.content else None
+                return _body(resp)
             error = self._x.error_for(req, resp)
             verdict, delay = self._x.policy.decide(error, req.kind, attempt, req.deadline)
             if verdict is Verdict.RAISE:
                 raise error
             time.sleep(delay)
             attempt += 1
+
+    def stream_lines(self, req: Request) -> Iterator[str]:
+        """Yield raw lines of a streamed read (NDJSON). Transport errors propagate as-is so the
+        caller can resume from its own cursor."""
+        req.deadline.check()
+        with (
+            self._limiter.slot(req.deadline),
+            self._http.stream(
+                req.method,
+                req.path,
+                params=req.params,
+                headers=self._x.config.headers(req.idempotency_key),
+                timeout=self._timeout(req),
+            ) as resp,
+        ):
+            if not resp.is_success:
+                resp.read()
+                raise self._x.error_for(req, resp)
+            yield from resp.iter_lines()
 
     def stream_chat(self, req: Request) -> Iterator[ChatChunk]:
         """Yield chunks; raises `IncompleteStream` unless `[DONE]` arrives."""
@@ -222,13 +253,31 @@ class AsyncTransport:
                     raise self._x.ambiguous(req, exc) from exc
                 raise
             if resp.is_success:
-                return resp.json() if resp.content else None
+                return _body(resp)
             error = self._x.error_for(req, resp)
             verdict, delay = self._x.policy.decide(error, req.kind, attempt, req.deadline)
             if verdict is Verdict.RAISE:
                 raise error
             await asyncio.sleep(delay)
             attempt += 1
+
+    async def stream_lines(self, req: Request) -> AsyncIterator[str]:
+        req.deadline.check()
+        async with (
+            self._limiter.slot(req.deadline),
+            self._http.stream(
+                req.method,
+                req.path,
+                params=req.params,
+                headers=self._x.config.headers(req.idempotency_key),
+                timeout=self._timeout(req),
+            ) as resp,
+        ):
+            if not resp.is_success:
+                await resp.aread()
+                raise self._x.error_for(req, resp)
+            async for line in resp.aiter_lines():
+                yield line
 
     async def stream_chat(self, req: Request) -> AsyncIterator[ChatChunk]:
         req.deadline.check()

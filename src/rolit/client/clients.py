@@ -27,10 +27,12 @@ class Rolit:
         self._transport = SyncTransport(self._config, http_client)
         t = self._transport
         self.models = sync.Models(t, capabilities)
+        self.limits = sync.LimitsResource(t, capabilities)
         self.chat = sync.Chat(t, capabilities)
         self.decisions = sync.Decisions(t, capabilities)
         self.extractions = sync.Extractions(t, capabilities)
         self.generations = sync.Generations(t, capabilities)
+        self.voice = sync.Voice(t, capabilities)
 
     def close(self) -> None:
         self._transport.close()
@@ -56,10 +58,12 @@ class AsyncRolit:
         self._transport = AsyncTransport(self._config, http_client)
         t = self._transport
         self.models = aio.Models(t, capabilities)
+        self.limits = aio.LimitsResource(t, capabilities)
         self.chat = aio.Chat(t, capabilities)
         self.decisions = aio.Decisions(t, capabilities)
         self.extractions = aio.Extractions(t, capabilities)
         self.generations = aio.Generations(t, capabilities)
+        self.voice = aio.Voice(t, capabilities)
 
     async def aclose(self) -> None:
         await self._transport.aclose()

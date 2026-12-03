@@ -111,6 +111,13 @@ class AuthenticationError(RolitAPIError): ...
 class InsufficientCreditsError(RolitAPIError): ...
 
 
+class BudgetExhaustedError(RolitAPIError):
+    """The key's hard spend cap (`budget_credits` over `budget_period`) cannot fit this request.
+
+    Refused before any provider call, so nothing ran and nothing was charged. Distinct from
+    `InsufficientCreditsError`: the account may still have credits. Never retried."""
+
+
 class PermissionError(RolitAPIError): ...
 
 
@@ -129,6 +136,11 @@ class AmbiguousExecutionError(RolitAPIError):
 
 
 class IdempotencyConflictError(RolitAPIError): ...
+
+
+class CallRefusedError(RolitAPIError):
+    """Voice policy refused the call before dialing: consent, suppression, calling hours,
+    region, caller ID or attestation. Nothing was placed; do not retry unchanged."""
 
 
 class RequestInProgressError(RolitAPIError): ...
@@ -183,6 +195,7 @@ _CODE_TABLE: dict[str, type[RolitAPIError]] = {
     "api_key_expired": AuthenticationError,
     "missing_api_key": AuthenticationError,
     "insufficient_credits": InsufficientCreditsError,
+    "key_budget_exhausted": BudgetExhaustedError,
     "model_not_allowed": PermissionError,
     "scope_not_allowed": PermissionError,
     "account_inactive": PermissionError,
@@ -200,6 +213,21 @@ _CODE_TABLE: dict[str, type[RolitAPIError]] = {
     "generation_output_unavailable": OutputNotReadyError,
     "generation_failed": GenerationFailedError,
     "not_found": NotFoundError,
+    # Voice routes (`/voice/**`) use their own codes in the same `error` object.
+    "unauthorized": AuthenticationError,
+    "forbidden": PermissionError,
+    "not_entitled": PermissionError,
+    "voice_disabled": PermissionError,
+    "number_invalid": InvalidRequestError,
+    "spec_changed": IdempotencyConflictError,
+    "rate_limited": RateLimitError,
+    "voice_cap_reached": RateLimitError,
+    "consent_required": CallRefusedError,
+    "number_blocked": CallRefusedError,
+    "outside_calling_hours": CallRefusedError,
+    "region_unsupported": CallRefusedError,
+    "caller_id_not_allowed": CallRefusedError,
+    "attestation_required": CallRefusedError,
 }
 
 KNOWN_CODES: frozenset[str] = frozenset(_CODE_TABLE)

@@ -26,7 +26,7 @@ class Limits:
     deadline_seconds: float | None = 60.0
     max_tool_calls: int = 16
     max_artifact_bytes: int = 25_000_000
-    max_cost: float | None = None  # an estimate until the backend reserves spend atomically
+    max_cost: float | None = None  # advisory estimate; the key's backend budget is the hard cap
 
     def declaration(self) -> dict[str, Any]:
         return {
