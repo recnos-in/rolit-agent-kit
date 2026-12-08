@@ -3,9 +3,8 @@
 from datetime import date
 from pathlib import Path
 
-from rolit.cli.intake_project import intake_project
-
 from rolit.agents.workflows.intake import BadValue, FieldSpec, IntakeSpec, Rule, num
+from rolit.cli.intake_project import intake_project
 
 MIN_BUDGET = 5000
 STRATEGIC_BUDGET = 250000

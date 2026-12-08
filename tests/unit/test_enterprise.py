@@ -231,3 +231,36 @@ def test_otel_export_omits_detail_unless_opted_in():
     assert not any(k.startswith("rolit.detail") for k in plain.attributes)
     d = detailed.attributes["rolit.detail.note"]
     assert "rk-abcdef" not in d
+
+
+# ---- organization keys and service identities (8.1)
+def test_org_key_identity_is_named_on_audit_records_and_results():
+    from rolit.audit import KeyIdentity
+
+    sink = MemoryAuditSink()
+    ident = KeyIdentity("ws-1", "svc-claims")
+    turns = [
+        ModelTurn(tool_calls=(ModelToolCall("c1", "send", {"note": "x"}),)),
+        ModelTurn(text="done"),
+    ]
+    runner = Runner(Port(turns), tenant_id="acme", audit=sink, identity=ident)
+    result = runner.run(_agent([]), mode="live")
+    assert result.identity == ident
+    rows = export_run(sink, result.run_id, tenant_id="acme")
+    assert rows and all(
+        r["organization_id"] == "ws-1" and r["service_identity_id"] == "svc-claims" for r in rows
+    )
+
+
+def test_key_identity_from_env():
+    from rolit.audit import KeyIdentity
+
+    assert KeyIdentity.from_env({}) is None
+    env = {"ROLIT_ORGANIZATION_ID": "ws-1"}
+    assert KeyIdentity.from_env(env) == KeyIdentity("ws-1", None)
+
+
+def test_jsonl_audit_reads_records_with_unknown_fields(tmp_path):
+    path = tmp_path / "audit.jsonl"
+    path.write_text('{"kind": "run", "outcome": "ok", "added_later": 1}\n')
+    assert JsonlAuditSink(path).records()[0].outcome == "ok"

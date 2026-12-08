@@ -251,3 +251,107 @@ def test_paid_write_ambiguity_via_client():
 def test_locator_page_span():
     loc = Locator.page_span(2, 10, 20)
     assert loc.page == 2 and loc.char_span == (10, 20)
+
+
+# ---- spend caps (8.2) and limits discovery (WS1 1.10)
+LIMITS = {
+    "object": "llm.limits",
+    "plan": "pro",
+    "requests_per_minute": 60,
+    "capabilities": {
+        "chat": {
+            "eligible": True,
+            "max_input_bytes": 1000,
+            "accepted_mime_types": ["image/png"],
+            "bounds": {"max_messages": 200},
+            "future": 1,
+        },
+        "voice": {"eligible": False, "bounds": {"max_call_seconds": 600}},
+    },
+}
+
+
+@respx.mock
+def test_budget_exhausted_is_distinct_and_never_retried():
+    from rolit.client.errors import BudgetExhaustedError, InsufficientCreditsError
+
+    body = {"error": {"message": "m", "code": "key_budget_exhausted", "retryable": False}}
+    route = respx.post(f"{BASE}/llm/chat/completions").mock(
+        return_value=httpx.Response(402, json=body)
+    )
+    with sync_client() as c, pytest.raises(BudgetExhaustedError) as ei:
+        c.chat.create(model="m", messages=[{"role": "user", "content": "hi"}])
+    assert route.call_count == 1 and not isinstance(ei.value, InsufficientCreditsError)
+
+
+@respx.mock
+async def test_limits_parse_and_parity():
+    respx.get(f"{BASE}/llm/limits").mock(return_value=httpx.Response(200, json=LIMITS))
+    with sync_client() as c:
+        s = c.limits.get()
+    async with async_client() as c:
+        a = await c.limits.get()
+    assert s == a
+    assert s.held == {"chat", "voice"} and s.eligible == {"chat"}
+    assert s.capabilities["chat"].bounds["max_messages"] == 200
+    assert s.capabilities["voice"].max_input_bytes is None  # not published, not unlimited
+
+
+# ---- paid request replay (WS1 1.6)
+CHAT = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+COMPLETION = {"id": "c1", "choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+
+
+@respx.mock
+def test_lost_response_recovers_the_stored_result_with_the_same_key():
+    route = respx.post(f"{BASE}/llm/chat/completions").mock(
+        side_effect=[
+            httpx.ReadError("lost"),
+            httpx.Response(200, json=COMPLETION, headers={"Idempotent-Replayed": "true"}),
+        ]
+    )
+    with sync_client() as c:
+        with pytest.raises(AmbiguousExecutionError) as ei:
+            c.chat.create(**CHAT)
+        assert route.call_count == 1  # never resent automatically
+        again = c.chat.create(**CHAT, idempotency_key=ei.value.idempotency_key)
+    assert again.replayed and again.text == "ok"
+    assert len({r.request.headers["idempotency-key"] for r in route.calls}) == 1
+    assert len({r.request.content for r in route.calls}) == 1
+
+
+@respx.mock
+def test_fresh_response_is_not_marked_replayed():
+    respx.post(f"{BASE}/llm/chat/completions").mock(
+        return_value=httpx.Response(200, json=COMPLETION)
+    )
+    with sync_client() as c:
+        assert c.chat.create(**CHAT).replayed is False
+
+
+@respx.mock
+def test_request_in_progress_waits_and_collects_with_the_same_key():
+    busy = {"error": {"message": "m", "code": "request_in_progress", "retryable": True}}
+    route = respx.post(f"{BASE}/llm/extractions").mock(
+        side_effect=[
+            httpx.Response(409, json=busy, headers={"Retry-After": "0"}),
+            httpx.Response(200, json={"text": "t"}, headers={"Idempotent-Replayed": "true"}),
+        ]
+    )
+    with sync_client() as c:
+        out = c.extractions.extract(Document.from_bytes(b"x", "text/plain"))
+    assert out.replayed and route.call_count == 2
+    assert len({r.request.headers["idempotency-key"] for r in route.calls}) == 1
+
+
+@respx.mock
+def test_unconfirmed_claim_fails_closed_without_retry():
+    from rolit.client.errors import ServiceUnavailableError
+
+    body = {"error": {"message": "m", "code": "idempotency_unavailable", "retryable": True}}
+    route = respx.post(f"{BASE}/llm/generations").mock(
+        return_value=httpx.Response(503, json=body, headers={"Retry-After": "0"})
+    )
+    with sync_client() as c, pytest.raises(ServiceUnavailableError):
+        c.generations.submit({"type": "image", "prompt": "p"})
+    assert route.call_count == 1

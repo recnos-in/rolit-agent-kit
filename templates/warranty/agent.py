@@ -4,7 +4,12 @@ from datetime import date
 from pathlib import Path
 
 from rolit.agents.workflows.warranty import (
-    DecisionsJudge, Judgment, Thresholds, WarrantyCase, WarrantyPolicy, WarrantyWorkflow,
+    DecisionsJudge,
+    Judgment,
+    Thresholds,
+    WarrantyCase,
+    WarrantyPolicy,
+    WarrantyWorkflow,
 )
 from rolit.cli.project import ProjectSpec
 from rolit.evals import load_suite

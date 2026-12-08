@@ -5,6 +5,7 @@ import threading
 import pytest
 
 from rolit.agents.canonical import digest
+from rolit.audit import MemoryAuditSink
 from rolit.durable import (
     ActionJournal,
     ActionState,
@@ -20,11 +21,13 @@ from rolit.durable import (
     NotExecuted,
     ReconciliationRequired,
     RevisionConflict,
+    RunActive,
+    RunExists,
     RunNotFound,
     RunTerminal,
     action_key,
 )
-from rolit.memory import Scope
+from rolit.memory import Retention, Scope
 
 
 def cp(step=0, **kw):
@@ -341,3 +344,69 @@ def test_crash_between_provider_acceptance_and_persistence(run):
     ActionJournal(runs, t, "r1").recover({"ticket": conn}, None)  # restart
     assert runs.intents(t, "r1")[0].state is ActionState.CONFIRMED
     assert conn.calls == 1  # the ticket was created once
+
+
+# ---- retention (8.4)
+def _finished_with_effects(runs, t, run_id="r1"):
+    journal(runs, t).execute("create_ticket", Conn(), {"n": 1}, None)
+    commit(runs, t, run_id, 0, events=[NewRunEvent("text", {"t": "a"})])
+    commit(runs, t, run_id, 1, status="succeeded", step=3)
+
+
+def test_delete_run_removes_content_and_leaves_a_terminal_tombstone(run):
+    runs, t = run
+    sink = MemoryAuditSink()
+    runs.audit = sink
+    _finished_with_effects(runs, t)
+    assert runs.delete_run(t, "r1") is True
+    rec = runs.load_run(t, "r1")
+    assert rec.deleted and rec.status == "succeeded" and rec.checkpoint.next_step == 0
+    assert runs.events_after(t, "r1") == [] and runs.intents(t, "r1") == []
+    # the tombstone keeps the id taken: no re-create, no resume, so effects cannot re-run
+    with pytest.raises(RunExists):
+        runs.create_run(t, "r1", cp())
+    with pytest.raises(RunTerminal):
+        runs.acquire_lease(t, "r1", "w", 30)
+    assert runs.delete_run(t, "r1") is False  # idempotent, recorded once
+    assert [(r.kind, r.outcome, r.detail["run_id"]) for r in sink.records()] == [
+        ("deletion", "deleted", "r1")
+    ]
+
+
+def test_active_run_cannot_be_deleted(run):
+    runs, t = run
+    with pytest.raises(RunActive):
+        runs.delete_run(t, "r1")
+    assert not runs.load_run(t, "r1").deleted
+
+
+def test_delete_is_tenant_scoped(run):
+    runs, t = run
+    commit(runs, t, "r1", 0, status="succeeded")
+    with pytest.raises(RunNotFound):
+        runs.delete_run(Scope(f"{t.tenant_id}-other", "p1"), "r1")
+    assert not runs.load_run(t, "r1").deleted
+
+
+def test_purge_expires_only_terminal_runs_past_retention(run, clock):
+    runs, t = run
+    sink = MemoryAuditSink()
+    runs.audit = sink
+    assert runs.purge_expired() == 0  # no retention configured: keep everything
+    runs.retention = Retention(max_age_seconds=3600)
+    _finished_with_effects(runs, t)  # r1: terminal
+    runs.create_run(t, "r2", cp())  # r2: still running
+    clock.advance(1800)
+    runs.create_run(t, "r3", cp())
+    commit(runs, t, "r3", 0, status="failed")  # r3: terminal, but recent
+    runs.purge_expired()
+    assert runs.load_run(t, "r1").deleted is False  # 30 minutes: within retention
+    clock.advance(1801)
+    runs.purge_expired()
+    assert runs.load_run(t, "r1").deleted and runs.intents(t, "r1") == []
+    assert not runs.load_run(t, "r2").deleted and not runs.load_run(t, "r3").deleted
+    clock.advance(10_000)
+    runs.purge_expired()
+    assert runs.load_run(t, "r3").deleted and not runs.load_run(t, "r2").deleted
+    mine = [r.detail["run_id"] for r in sink.records() if r.tenant_id == t.tenant_id]
+    assert mine == ["r1", "r3"]  # a tombstone is never purged (or recorded) twice

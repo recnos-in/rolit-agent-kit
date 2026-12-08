@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
+from rolit.audit import AuditRecord, AuditSink
 from rolit.client.redaction import redact_value
 from rolit.durable import errors, migrations
 from rolit.durable.store import PROTOCOL_VERSION, TERMINAL, CommitRequest
@@ -31,18 +32,34 @@ from rolit.durable.types import (
 )
 from rolit.memory.migrations import VERSION_TABLE
 from rolit.memory.sql_store import Backend
+from rolit.memory.store import Retention
 from rolit.memory.types import Scope
 
 _TERMINAL_SQL = ",".join(f"'{s}'" for s in TERMINAL)
 
 
+# What remains of a deleted run. Keeping the row, content-free, means a deleted run stays
+# terminal: it cannot be re-created under the same id or resumed, so its effects cannot re-run.
+_TOMBSTONE = json.dumps(Checkpoint(extra={"deleted": True}).to_dict())
+
+
 class SqlRunStore:
     protocol_version = PROTOCOL_VERSION
 
-    def __init__(self, backend: Backend, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        backend: Backend,
+        clock: Callable[[], float] = time.time,
+        retention: Retention | None = None,
+        audit: AuditSink | None = None,
+    ) -> None:
         self._b = backend
         self._now = clock
         self.capabilities = backend.capabilities
+        # Retention counts from a run's last update, and only terminal runs expire. Deletion
+        # records go to `audit` (ids only), outside the schema, like session deletions.
+        self.retention = retention or Retention()
+        self.audit = audit
 
     # ---- schema
     def migrate(self) -> int:
@@ -143,6 +160,71 @@ class SqlRunStore:
             float(row[7]),
             float(row[8]),
         )
+
+    # ---- retention
+    def delete_run(self, scope: Scope, run_id: str) -> bool:
+        """Delete a terminal run's checkpoint, events and action journal, leaving a tombstone.
+
+        Returns False if it was already deleted. Raises `RunActive` for a run that can still
+        change (cancel it first) and `RunNotFound` for an unknown or other tenant's run.
+        """
+        with self._tx() as cx:
+            rec = self._load(cx, scope, run_id)
+            if rec.deleted:
+                return False
+            if rec.status not in TERMINAL:
+                raise errors.RunActive(f"{run_id} is {rec.status}: cancel it before deleting")
+            self._scrub(cx, (scope.tenant_id, scope.project_id, run_id))
+        self._record_deletion(scope.tenant_id, scope.project_id, run_id, "deleted")
+        return True
+
+    def purge_expired(self, now: float | None = None) -> int:
+        """Delete terminal runs last updated before the retention cutoff, across tenants."""
+        age = self.retention.max_age_seconds
+        if age is None:
+            return 0
+        cutoff = (self._now() if now is None else now) - age
+        with self._tx() as cx:
+            doomed = cx.execute(
+                self._b.sql(
+                    "SELECT tenant_id, project_id, run_id FROM rolit_runs "
+                    f"WHERE status IN ({_TERMINAL_SQL}) AND updated_at < ? AND checkpoint <> ?"
+                ),
+                (cutoff, _TOMBSTONE),
+            ).fetchall()
+            for key in doomed:
+                self._scrub(cx, tuple(key))
+        for tenant, project, run_id in doomed:
+            self._record_deletion(tenant, project, run_id, "expired")
+        return len(doomed)
+
+    def _scrub(self, cx: Any, key: tuple[Any, ...]) -> None:
+        # `updated_at` is left alone: the tombstone keeps the time the run last changed.
+        for table in ("rolit_run_events", "rolit_actions"):
+            cx.execute(
+                self._b.sql(
+                    f"DELETE FROM {table} WHERE tenant_id = ? AND project_id = ? AND run_id = ?"
+                ),
+                key,
+            )
+        cx.execute(
+            self._b.sql(
+                "UPDATE rolit_runs SET checkpoint = ?, config_version = '', lease_owner = NULL "
+                "WHERE tenant_id = ? AND project_id = ? AND run_id = ?"
+            ),
+            (_TOMBSTONE, *key),
+        )
+
+    def _record_deletion(self, tenant: str, project: str, run_id: str, outcome: str) -> None:
+        if self.audit is not None:
+            self.audit.write(
+                AuditRecord(
+                    "deletion",
+                    outcome,
+                    tenant_id=tenant,
+                    detail={"run_id": run_id, "project_id": project},
+                )
+            )
 
     # ---- leases
     def acquire_lease(self, scope: Scope, run_id: str, owner: str, ttl: float) -> Lease:

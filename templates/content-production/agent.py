@@ -3,9 +3,8 @@
 from datetime import date
 from pathlib import Path
 
-from rolit.cli.intake_project import intake_project
-
 from rolit.agents.workflows.intake import FieldSpec, IntakeSpec, Rule, num
+from rolit.cli.intake_project import intake_project
 
 BANNED = ("guaranteed", "risk-free", "miracle")
 REGULATED_CHANNELS = {"press", "legal"}

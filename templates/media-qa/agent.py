@@ -3,9 +3,8 @@
 from datetime import date
 from pathlib import Path
 
-from rolit.cli.intake_project import intake_project
-
 from rolit.agents.workflows.intake import FieldSpec, IntakeSpec, Rule, num
+from rolit.cli.intake_project import intake_project
 
 MIN_WIDTH, MIN_HEIGHT = 1920, 1080
 LOUDNESS_RANGE = (-16.0, -12.0)  # LUFS

@@ -46,7 +46,7 @@ class StoreCapabilities:
 
 @dataclass(frozen=True, slots=True)
 class Retention:
-    """`max_age_seconds=None` keeps sessions until deleted explicitly."""
+    """`max_age_seconds=None` keeps sessions and runs until deleted explicitly."""
 
     max_age_seconds: float | None = None
 

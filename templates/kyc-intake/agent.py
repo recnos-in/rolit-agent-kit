@@ -3,9 +3,8 @@
 from datetime import date
 from pathlib import Path
 
-from rolit.cli.intake_project import intake_project
-
 from rolit.agents.workflows.intake import FieldSpec, IntakeSpec, Rule, day
+from rolit.cli.intake_project import intake_project
 
 DOCUMENT_TYPES = {"passport", "national_id", "driving_licence"}
 MIN_AGE = 18

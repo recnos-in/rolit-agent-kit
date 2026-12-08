@@ -3,9 +3,8 @@
 from datetime import date
 from pathlib import Path
 
-from rolit.cli.intake_project import intake_project
-
 from rolit.agents.workflows.intake import FieldSpec, IntakeSpec, Rule, day, num
+from rolit.cli.intake_project import intake_project
 
 AUTO_LIMIT = 10000
 

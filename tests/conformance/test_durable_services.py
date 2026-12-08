@@ -25,16 +25,18 @@ from rolit.durable import (
 from rolit.memory import Scope
 
 SCHEME = SignatureScheme()
-SECRET = "whsec_current"
+SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+PREVIOUS = "whsec_cHJldmlvdXMtc2VjcmV0LWtleS0zMi1ieXRlcyE="
+WRONG = "whsec_d3Jvbmctc2VjcmV0LWtleS0zMi1ieXRlcyEhIQ=="
 
 
 def signed(body: dict, clock, event_id="evt-1", secret=SECRET, ts=None):
     raw = json.dumps(body).encode()
     ts = int(clock()) if ts is None else ts
     return {
-        "Rolit-Event-Id": event_id,
-        "Rolit-Timestamp": str(ts),
-        "Rolit-Signature": SCHEME.sign(secret, ts, raw),
+        "Webhook-Id": event_id,
+        "Webhook-Timestamp": str(ts),
+        "Webhook-Signature": SCHEME.sign(secret, event_id, ts, raw),
     }, raw
 
 
@@ -42,7 +44,7 @@ def signed(body: dict, clock, event_id="evt-1", secret=SECRET, ts=None):
 def hook(runs, tenant, clock):
     applied = []
     receiver = WebhookReceiver(
-        WebhookVerifier([SECRET, "whsec_previous"], tolerance_seconds=300, clock=clock),
+        WebhookVerifier([SECRET, PREVIOUS], tolerance_seconds=300, clock=clock),
         runs,
         lambda ev: tenant if ev.data.get("tenant") == "mine" else None,
         lambda scope, ev: applied.append((scope, ev.id)),
@@ -64,13 +66,33 @@ def test_valid_delivery_is_applied_once_and_replay_is_acknowledged_not_applied(h
 
 def test_bad_signature_rejected_and_nothing_applied(hook, clock):
     rx, applied = hook
-    h, raw = signed(BODY, clock, secret="wrong")
+    h, raw = signed(BODY, clock, secret=WRONG)
     with pytest.raises(InvalidSignature):
         rx.handle(h, raw)
     h, raw = signed(BODY, clock)
     with pytest.raises(InvalidSignature):
         rx.handle(h, raw + b" ")  # body tampered after signing
+    h, raw = signed(BODY, clock)
+    with pytest.raises(InvalidSignature):
+        rx.handle({**h, "Webhook-Id": "evt-other"}, raw)  # the event id is signed too
     assert applied == []
+
+
+def test_signature_matches_the_backend_signer(clock):
+    """Vector produced by `Rolit-Backend` `WebhookSigner.header` with both rotation secrets."""
+    raw = b'{"id":"evt_01HZX","type":"generation.completed","data":{"id":"gen_1"}}'
+    header = (
+        "v1,OoZNH3/syL0M2zbQn3c9Y4Jb58ZrQok3EMAVg6uxwk0= "
+        "v1,AluvSFckJoufm1uN2EZSQ7x9waR3XoKrGmNdUX6JUtU="
+    )
+    assert SCHEME.sign(SECRET, "evt_01HZX", 1764979200, raw) == header.split()[0]
+    assert SCHEME.sign(PREVIOUS, "evt_01HZX", 1764979200, raw) == header.split()[1]
+    headers = {"webhook-id": "evt_01HZX", "webhook-timestamp": "1764979200"}
+    for secrets in ([SECRET], [PREVIOUS]):  # either secret alone verifies the dual header
+        ev = WebhookVerifier(secrets, clock=lambda: 1764979200.0).verify(
+            {**headers, "webhook-signature": header}, raw
+        )
+        assert (ev.id, ev.type, ev.data) == ("evt_01HZX", "generation.completed", {"id": "gen_1"})
 
 
 def test_stale_timestamp_rejected_even_with_valid_signature(hook, clock):
@@ -83,7 +105,7 @@ def test_stale_timestamp_rejected_even_with_valid_signature(hook, clock):
 
 def test_rotation_overlap_accepts_previous_secret(hook, clock):
     rx, _ = hook
-    h, raw = signed(BODY, clock, secret="whsec_previous")
+    h, raw = signed(BODY, clock, secret=PREVIOUS)
     assert rx.handle(h, raw) is Outcome.APPLIED
 
 

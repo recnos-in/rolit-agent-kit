@@ -1,12 +1,22 @@
 import io
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 
 from rolit.cli import main
-from rolit.cli.commands.doctor import KeyInfo, Report, key_findings
+from rolit.cli.commands.doctor import (
+    KeyInfo,
+    Report,
+    hygiene_findings,
+    key_findings,
+    rotation_findings,
+)
 from rolit.cli.commands.new import DraftError, parse_files
+from rolit.client.keys import ApiKeyInfo, KeyAdmin
 
 
 def cli(argv, cwd, env=None, client=None, runner=None):
@@ -343,3 +353,194 @@ def test_logs_reads_committed_events(project):
 def test_no_rolit_executable_is_installed():
     scripts = __import__("tomllib").loads(Path("pyproject.toml").read_text())["project"]["scripts"]
     assert set(scripts) == {"rolit-kit"}
+
+
+class _FakeClient:
+    def __init__(self, limits=None, limits_error=None):
+        from rolit.resources.models import Limits
+
+        lim = Limits.model_validate(limits) if limits is not None else None
+
+        class _Models:
+            @staticmethod
+            def list():
+                return type("L", (), {"data": [1]})()
+
+        class _Limits:
+            @staticmethod
+            def get():
+                if limits_error is not None:
+                    raise limits_error
+                return lim
+
+        self.models, self.limits = _Models, _Limits
+
+
+def _doctor(project, client, *extra):
+    code, out, _ = cli(
+        ["--json", "doctor", *extra], project, env={"ROLIT_API_KEY": "rk-x"}, client=client
+    )
+    return code, {f["check"]: f for f in json.loads(out)["findings"]}
+
+
+def test_doctor_discovers_capabilities_from_limits(project):
+    caps = {"chat": {"eligible": True}, "generation": {"eligible": True}}
+    _, found = _doctor(
+        project, _FakeClient({"plan": "pro", "capabilities": caps}), "--uses", "chat"
+    )
+    assert "generation" in found["key.least_capability"]["message"]
+    assert found["limits"]["level"] == "ok"
+
+
+def test_doctor_reports_ineligible_capability(project):
+    caps = {"chat": {"eligible": False}}
+    code, found = _doctor(project, _FakeClient({"capabilities": caps}), "--uses", "chat")
+    assert code == 1 and found["key.eligibility"]["level"] == "error"
+
+
+def test_doctor_tolerates_backend_without_limits(project):
+    _, found = _doctor(project, _FakeClient(limits_error=RuntimeError("404")))
+    assert found["limits"]["level"] == "warn" and found["key.capabilities"]["level"] == "info"
+
+
+# ---- doctor: expiry and rotation from key metadata (8.5)
+
+NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
+KBASE = "https://api.test/api/v1"
+
+
+def key(id, used=None, revoked=None, expires=None, caps=("chat",), prefix=None, **kw):
+    return ApiKeyInfo(
+        id=id,
+        name=id,
+        key_prefix=prefix or f"rk-{id}",
+        allowed_capabilities=list(caps),
+        last_used_at=used,
+        revoked_at=revoked,
+        expires_at=expires,
+        **kw,
+    )
+
+
+def rotation(keys, old, new):
+    r = Report()
+    rotation_findings(keys, old, new, r, now=NOW)
+    return [(f.level, f.message) for f in r.findings if f.check == "key.rotation"]
+
+
+def test_rotation_refuses_revoke_before_successor_traffic():
+    found = rotation([key("old", used=NOW), key("new")], "old", "new")
+    assert found[0][0] == "error" and "keep the predecessor" in found[0][1]
+
+
+def test_rotation_warns_while_predecessor_still_used():
+    keys = [key("old", used=NOW), key("new", used=NOW - timedelta(hours=1))]
+    assert rotation(keys, "old", "new")[0][0] == "warn"
+
+
+def test_rotation_ok_once_traffic_moved():
+    keys = [key("old", used=NOW - timedelta(days=1)), key("new", used=NOW)]
+    level, msg = rotation(keys, "rk-old", "new")[0]  # by prefix or ID
+    assert level == "ok" and "safe to revoke old" in msg
+
+
+def test_rotation_flags_lost_capabilities_and_inactive_successor():
+    keys = [key("old", caps=("chat", "extraction")), key("new", used=NOW)]
+    assert any("extraction" in m for _, m in rotation(keys, "old", "new"))
+    keys = [key("old"), key("new", used=NOW, revoked=NOW)]
+    assert rotation(keys, "old", "new")[0] == ("error", "successor new is not active")
+
+
+def test_rotation_unknown_keys():
+    assert rotation([key("new")], "gone", "new")[0][0] == "error"
+    assert rotation([key("old")], "old", None)[0][0] == "error"
+
+
+def test_hygiene_flags_no_expiry_and_imminent_expiry():
+    r = Report()
+    hygiene_findings(key("a"), r, now=NOW)
+    hygiene_findings(key("b", expires=NOW + timedelta(days=2)), r, now=NOW)
+    hygiene_findings(key("c", expires=NOW + timedelta(days=30), created_at=NOW), r, now=NOW)
+    assert [f.level for f in r.findings] == ["warn", "warn"]
+
+
+@respx.mock
+def test_key_admin_lists_with_session_token_and_never_keeps_a_secret():
+    route = respx.get(f"{KBASE}/workspaces/ws-1/llm-api-keys").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": [
+                    {
+                        "id": "k1",
+                        "key_prefix": "rk-abc",
+                        "key": "rk-abcSECRET",
+                        "allowed_capabilities": ["CHAT"],
+                        "last_used_at": "2026-12-03T10:00:00Z",
+                        "future": 1,
+                    }
+                ],
+            },
+        )
+    )
+    admin = KeyAdmin("jwt-token", base_url=KBASE)
+    [k] = admin.list(workspace_id="ws-1")
+    admin.close()
+    assert route.calls[0].request.headers["authorization"] == "Bearer jwt-token"
+    assert "SECRET" not in repr(k) and "SECRET" not in k.model_dump_json()
+    assert k.capabilities == {"chat"} and k.is_key("rk-abcSECRET")
+
+
+@respx.mock
+def test_doctor_rotation_end_to_end(project):
+    respx.get(f"{KBASE}/llm-api-keys").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": [
+                    {"id": "old", "key_prefix": "rk-old", "last_used_at": "2026-12-01T00:00:00Z"},
+                    {
+                        "id": "new",
+                        "key_prefix": "rk-new",
+                        "last_used_at": "2026-12-03T00:00:00Z",
+                        "expires_at": "2027-01-01T00:00:00Z",
+                        "allowed_models": ["m"],
+                        "allowed_capabilities": ["chat", "generation"],
+                    },
+                ],
+            },
+        )
+    )
+    env = {"ROLIT_SESSION_TOKEN": "jwt", "ROLIT_BASE_URL": KBASE, "ROLIT_API_KEY": "rk-newXYZ"}
+    code, out, _ = cli(
+        ["--json", "doctor", "--rotate-from", "old", "--capabilities", "chat,generation"],
+        project,
+        env=env,
+        client=_FakeClient(limits_error=RuntimeError("x")),
+    )
+    found = {f["check"]: f for f in json.loads(out)["findings"]}
+    assert found["key.rotation"]["level"] == "ok"  # successor defaults to this key
+    # allowed_models now comes from metadata, not a flag
+    assert found["key.allowed_models"]["level"] == "error" and code == 1
+    assert "rk-newXYZ" not in out
+
+
+def test_doctor_rotation_without_session_token_explains(project):
+    code, out, _ = cli(["--json", "doctor", "--rotate-from", "old"], project)
+    found = {f["check"]: f for f in json.loads(out)["findings"]}
+    assert code == 1 and "ROLIT_SESSION_TOKEN" in found["key.rotation"]["message"]
+
+
+def test_doctor_rejected_key_is_not_reported_reachable(project):
+    from rolit.client.errors import AuthenticationError, ErrorDetail
+
+    class Rejecting:
+        class models:
+            @staticmethod
+            def list():
+                raise AuthenticationError(ErrorDetail("no", code="invalid_api_key"))
+
+    _, found = _doctor(project, Rejecting())
+    assert found["credentials"]["level"] == "error" and "ingress" not in found

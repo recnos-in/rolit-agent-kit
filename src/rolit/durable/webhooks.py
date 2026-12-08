@@ -1,12 +1,14 @@
 """Webhook receiver: verify signature and timestamp, resolve tenant, deduplicate, then apply.
 
-The signing scheme below is isolated in `SignatureScheme` because the backend contract for
-signed deliveries (WS1 task 1.7) is not frozen. Swapping the scheme at the freeze changes
-one object, not the receiver.
+The signing scheme matches the backend's signed deliveries (WS1 task 1.7, `WebhookSigner`
+and `WebhookDeliveryWorker` in `Rolit-Backend`): Standard Webhooks headers and HMAC. It is
+isolated in `SignatureScheme` so a scheme change touches one object, not the receiver.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -44,22 +46,37 @@ class UnknownTenant(WebhookError):
     status = 404
 
 
+SECRET_PREFIX = "whsec_"
+
+
+def _secret_key(secret: str) -> bytes:
+    """`whsec_<base64>` as issued by the backend; the HMAC key is the decoded bytes."""
+    raw = secret.removeprefix(SECRET_PREFIX)
+    try:
+        return base64.b64decode(raw, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("webhook secret must be whsec_<base64>") from exc
+
+
 @dataclass(frozen=True, slots=True)
 class SignatureScheme:
-    """HMAC-SHA256 over `"<timestamp>.<body>"`; header names are configuration."""
+    """Standard Webhooks (standardwebhooks.com), as the backend's `WebhookSigner` signs:
+    `webhook-signature: v1,<base64 HMAC-SHA256(key, "<id>.<timestamp>.<body>")>`, one
+    space-separated entry per active secret while a secret rotates."""
 
-    signature_header: str = "rolit-signature"
-    timestamp_header: str = "rolit-timestamp"
-    event_id_header: str = "rolit-event-id"
-    prefix: str = "v1="
+    signature_header: str = "webhook-signature"
+    timestamp_header: str = "webhook-timestamp"
+    event_id_header: str = "webhook-id"
+    version: str = "v1"
 
-    def sign(self, secret: str, timestamp: int, body: bytes) -> str:
-        mac = hmac.new(secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256)
-        return self.prefix + mac.hexdigest()
+    def sign(self, secret: str, event_id: str, timestamp: int, body: bytes) -> str:
+        signed = f"{event_id}.{timestamp}.".encode() + body
+        mac = hmac.new(_secret_key(secret), signed, hashlib.sha256).digest()
+        return f"{self.version},{base64.b64encode(mac).decode()}"
 
     def signatures(self, header_value: str) -> list[str]:
-        """A header may carry several signatures while a secret rotates."""
-        return [p.strip() for p in header_value.split(",") if p.strip().startswith(self.prefix)]
+        """Every `v1,<sig>` entry; entries of other versions are ignored."""
+        return [p for p in header_value.split() if p.startswith(self.version + ",")]
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +108,7 @@ class WebhookVerifier:
         except (KeyError, ValueError) as exc:
             raise MalformedWebhook("missing or invalid signature headers") from exc
         ok = any(
-            hmac.compare_digest(self.scheme.sign(secret, ts, body), sig)
+            hmac.compare_digest(self.scheme.sign(secret, event_id, ts, body), sig)
             for secret in self.secrets
             for sig in sigs
         )

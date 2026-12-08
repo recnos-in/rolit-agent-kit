@@ -60,6 +60,46 @@ policy is refused before the run starts.
 `Runner.run` is synchronous and owns the model loop for the whole run; from async code,
 offload it (`asyncio.to_thread`) if you need the event loop to stay free.
 
+## Keys
+
+Keep `rk-` keys on the server and read them at runtime (`ROLIT_API_KEY`, or `Rolit(api_key=...)`).
+
+- **Least capability.** Give each agent a key holding only the capabilities it calls. A key with `allowed_models` can only chat.
+- **Short expiry.** Agent deployment keys should expire, so a leaked key stops working on its own.
+- **Rotate by create-then-revoke.** Create the successor, deploy it, and keep both keys until traffic has moved. Revoke the predecessor last.
+
+`rolit-kit doctor` checks all of this with read-only calls:
+
+```bash
+rolit-kit doctor                         # capabilities from /llm/limits vs what the agent uses
+ROLIT_SESSION_TOKEN=... rolit-kit doctor --rotate-from rk-old1   # successor defaults to this key
+```
+
+Expiry and rotation checks read key metadata (`last_used_at`, `expires_at`), which needs a signed-in session token because `rk-` keys cannot list keys. Add `--workspace <id>` for organization keys. Doctor reports it is safe to revoke only once the successor's `last_used_at` is later than the predecessor's.
+
+## Webhooks
+
+The backend signs deliveries with [Standard Webhooks](https://www.standardwebhooks.com/) (`webhook-id`, `webhook-timestamp`, `webhook-signature`). `rolit.durable.WebhookReceiver` verifies them, checks the timestamp is within 5 minutes, deduplicates by event ID per tenant, and then applies the event:
+
+```python
+verifier = WebhookVerifier([current_secret, previous_secret])  # whsec_... from the endpoint
+receiver = WebhookReceiver(verifier, run_store, resolve_tenant, apply)
+receiver.handle(request.headers, raw_body)  # raises WebhookError; use its `.status`
+```
+
+Pass the raw request body, not re-serialized JSON. While a secret rotates, list both secrets.
+
+## Retention
+
+Nothing expires unless you configure `Retention(max_age_seconds=...)`. Pass an `AuditSink` to record each deletion. A record holds IDs only, never content.
+
+| Store | Explicit deletion | `purge_expired()` deletes | What remains |
+|---|---|---|---|
+| Sessions (`SqliteSessionStore`, `PostgresSessionStore`) | `delete_session` | sessions created before the cutoff, with their events | the audit record |
+| Runs (`SqliteRunStore`, `PostgresRunStore`) | `delete_run` (terminal runs only, otherwise `RunActive`) | terminal runs last updated before the cutoff: checkpoint, events and action journal | a tombstone row (ID, status, timestamps), so the run cannot be re-created or resumed and its effects cannot run again |
+
+Webhook and replay-window claims, and scheduler fires, hold IDs only and are kept, because deduplication depends on them. Call `purge_expired()` from your own scheduler. Artifacts and voice call data live in the backend: delete call data with `client.voice.calls.delete_data(call_id)`.
+
 ## Run the project's checks
 
 ```bash

@@ -19,6 +19,10 @@ class RunTerminal(RunStoreError):
     """Terminal states are immutable: late updates are rejected."""
 
 
+class RunActive(RunStoreError):
+    """Only terminal runs can be deleted: cancel the run first."""
+
+
 class RevisionConflict(RunStoreError):
     def __init__(self, expected: int, actual: int) -> None:
         super().__init__(f"expected revision {expected}, found {actual}")

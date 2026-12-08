@@ -299,3 +299,18 @@ def test_handoff_runs_child_and_shares_budget():
     )
     r = Runner(port).run(parent, mode="live")
     assert r.status is RunStatus.SUCCEEDED and r.usage.steps == 3
+
+
+def test_key_budget_exhausted_fails_run_cleanly_and_keeps_evidence():
+    from rolit.client.errors import BudgetExhaustedError, ErrorDetail
+
+    class Capped(Scripted):
+        def complete(self, model, messages, tools, timeout):
+            if not self.turns:
+                raise BudgetExhaustedError(ErrorDetail("cap", code="key_budget_exhausted"))
+            return super().complete(model, messages, tools, timeout)
+
+    port = Capped([turn(call("t", {"n": 1}))])
+    r = Runner(port).run(agent(tool()), mode="live")
+    assert r.status is RunStatus.FAILED and r.reason == "key_budget_exhausted"
+    assert len(r.evidence) == 1

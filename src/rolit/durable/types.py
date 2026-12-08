@@ -114,6 +114,11 @@ class RunRecord:
     created_at: float
     updated_at: float
 
+    @property
+    def deleted(self) -> bool:
+        """A tombstone: content was deleted by retention; the id and status remain."""
+        return bool(self.checkpoint.extra.get("deleted"))
+
 
 @dataclass(frozen=True, slots=True)
 class CommitResult:
