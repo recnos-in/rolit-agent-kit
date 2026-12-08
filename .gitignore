@@ -21,3 +21,4 @@ openspec/
 # scratch output from `rolit-kit eval --report-json r.json --junit r.xml`
 r.json
 r.xml
+.idea/
